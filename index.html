@@ -32,7 +32,17 @@ form{display:flex;margin:0;padding:12px 14px;border-top:1px solid var(--line)}
 #send{position:absolute;right:5px;top:5px;width:34px;height:34px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer;display:grid;place-items:center}
 @media (prefers-reduced-motion:reduce){#chat{transition:none}}
 #mrn{font-size:16px}
-@media (max-width:720px){#fab{right:16px}#chat,#chat.wide{right:10px;left:10px;width:auto;height:calc(100% - 100px - env(safe-area-inset-bottom,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}#stage{background-position:top center}}
+/* phones: always shown in landscape. In portrait the whole page is turned sideways so the screen fills the phone. */
+@media (orientation:portrait){html.standalone body{position:fixed;top:0;left:100vw;width:100vh;height:100vw;margin:0;transform-origin:0 0;transform:rotate(90deg);overflow:hidden}}
+@media (max-width:720px),(max-height:520px){#fab{right:14px;bottom:12px;width:50px;height:50px;padding:10px}
+  #chat,#chat.wide{right:10px;left:auto;width:min(480px,62%);height:calc(100% - 80px);bottom:70px}}
+/* suggested questions (phone / QR version) */
+#sugs{display:none;flex-wrap:nowrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);overflow-x:auto;flex:none;-webkit-overflow-scrolling:touch}
+#sugs .sug{flex:none;white-space:nowrap}
+#sugs.on{display:flex}
+.sug{border:1px solid var(--line);background:#0f1522;color:var(--ink);border-radius:16px;padding:8px 12px;font-size:13px;cursor:pointer;text-align:left;font-family:inherit}
+.sug:active,.sug:hover{border-color:var(--accent)}
+body.chipsOnly form{display:none}
 </style>
 </head>
 <body>
@@ -49,6 +59,7 @@ form{display:flex;margin:0;padding:12px 14px;border-top:1px solid var(--line)}
 <button id="send" type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-6.8l9-1.7-9-1.7V3.5L22 12z"/></svg></button>
 </div>
 </form>
+<div id="sugs" aria-label="Suggested questions"></div>
 </section>
 
 <script>
@@ -63,7 +74,7 @@ const chat=document.getElementById('chat'),msgs=document.getElementById('msgs'),
 function setOpen(o){chat.classList.toggle('open',o);chat.setAttribute('aria-hidden',!o);if(o)setTimeout(()=>mrn.focus(),150)}
 document.getElementById('fab').onclick=()=>setOpen(!chat.classList.contains('open'));
 document.getElementById('close').onclick=()=>setOpen(false);
-if(window.top===window)setTimeout(()=>setOpen(true),700);
+if(window.top===window){document.documentElement.classList.add('standalone');setTimeout(()=>setOpen(true),700);}
 function scroll(){msgs.scrollTop=msgs.scrollHeight}
 function add(text,cls){const d=document.createElement('div');d.className='b t '+cls;d.textContent=text;msgs.appendChild(d);scroll();return d}
 function table(t){return `<h2>${t.title}</h2><div class="tw"><table><thead><tr>${t.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(c=>`<td${c==='No Show'?' class="ns"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
@@ -160,6 +171,13 @@ function answer(q){
   return null;
 }
 var BC_NAME='', BC_PENDING=null;
+const SUGS=['Show the latest labs','Why is the hemoglobin low?','What post-op risks are we monitoring?','Show the latest vitals','Is the patient ready for discharge?','What is the ER status right now?'];
+function showSugs(){
+  const box=document.getElementById('sugs');box.innerHTML='';
+  SUGS.forEach(q=>{const b=document.createElement('button');b.type='button';b.className='sug';b.textContent=q;
+    b.onclick=()=>{mrn.value=q;document.getElementById('f').requestSubmit()};box.appendChild(b)});
+  document.body.classList.add('chipsOnly');box.classList.add('on');
+}
 function niceName(v){return v.replace(/^\s*(dr\.?|doctor)\s+/i,'').trim().split(/\s+/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')}
 document.getElementById('f').onsubmit=e=>{
   e.preventDefault();
@@ -169,6 +187,7 @@ document.getElementById('f').onsubmit=e=>{
     BC_NAME=niceName(v)||'Doctor';
     mrn.placeholder='Ask a question or enter an MRN';
     setTimeout(()=>{add(`Hello Dr. ${BC_NAME}! How can I help you today?`,'ai');
+      if(window.top===window) showSugs();
       if(BC_PENDING){const q=BC_PENDING;BC_PENDING=null;setTimeout(()=>{mrn.value=q;document.getElementById('f').requestSubmit()},700)}},350);
     return;
   }
